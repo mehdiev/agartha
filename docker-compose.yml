@@ -26,7 +26,7 @@ services:
     <<: *app
     command: ["mlflow", "server", "--host", "0.0.0.0", "--port", "5000", "--backend-store-uri", "sqlite:////app/.agartha/mlflow.db",
               "--default-artifact-root", "/app/.agartha/mlartifacts", "--serve-artifacts"]
-    ports: ["127.0.0.1:5000:5000"]
+    ports: ["127.0.0.1:5001:5000"]  # macOS keeps port 5000 for AirPlay.
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:5000/health')"]
       interval: 5s

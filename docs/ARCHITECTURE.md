@@ -42,7 +42,7 @@ flowchart LR
 | --- | --- | --- |
 | `web` | API and UI. Trains the model on first use, logs it to MLflow, exposes `/metrics`. | 8000 |
 | `news` | Reads the feeds every 30 minutes into the same database. | none |
-| `mlflow` | Experiment tracking UI and model registry. Reads the volume that `web` writes. | 5000 |
+| `mlflow` | Experiment tracking UI and model registry. Reads the volume that `web` writes. | 5001 |
 | `prometheus` | Scrapes `web:8000/metrics` every 15 s. | 9090 |
 | `grafana` | Dashboard "Agartha: service and model", provisioned from `deploy/grafana`. | 3000 |
 
@@ -62,7 +62,7 @@ flowchart LR
 - **Registry:** the pipeline is registered as `agartha-distress`; each retrain adds a version.
 - **Where:** `.agartha/mlflow.db` (SQLite) and `.agartha/mlartifacts/`. Set `MLFLOW_TRACKING_URI` to log to a server instead; set `AGARTHA_MLFLOW=0` to turn it off.
 - **Safety:** tracking runs in a background thread and swallows errors, so a tracking failure never breaks scoring.
-- **View:** `docker compose up mlflow` then open http://127.0.0.1:5000, or locally `mlflow ui --backend-store-uri sqlite:///.agartha/mlflow.db`.
+- **View:** `docker compose up mlflow` then open http://127.0.0.1:5001, or locally `mlflow ui --port 5001 --backend-store-uri sqlite:///.agartha/mlflow.db`.
 
 ## Grafana and Prometheus
 
@@ -92,7 +92,7 @@ The dashboard has stat tiles for the model (AUC against the Altman baseline, Bri
 ## Run
 
 ```
-docker compose up --build         # app :8000, MLflow :5000, Prometheus :9090, Grafana :3000
+docker compose up --build         # app :8000, MLflow :5001, Prometheus :9090, Grafana :3000
 ```
 
 Usual way on Windows: `powershell -ExecutionPolicy Bypass -File .\run.ps1`. It starts MLflow and the app directly, and Prometheus and Grafana in Docker.

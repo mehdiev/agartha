@@ -1,4 +1,4 @@
-# Starts everything on this machine: MLflow (5000), Prometheus (9090) and Grafana (3000) in Docker, then the app (8000).
+# Starts everything on this machine: MLflow (5001), Prometheus (9090) and Grafana (3000) in Docker, then the app (8000).
 # The first run also installs everything, which takes a few minutes.
 # Close the app with Ctrl+C. MLflow stops with it; the Docker containers keep running until: docker compose stop
 param([int]$Port = 8000)
@@ -41,17 +41,17 @@ if (-not (Test-Path ".\frontend\dist\index.html")) {
 New-Item -ItemType Directory .agartha -Force | Out-Null
 
 $mlflow = $null
-if (-not (Test-Port 5000)) {
-    $mlflow = Start-Process $python -PassThru -WindowStyle Hidden -ArgumentList "-m", "mlflow", "server", "--host", "127.0.0.1", "--port", "5000", "--backend-store-uri", "sqlite:///.agartha/mlflow.db"
+if (-not (Test-Port 5001)) {
+    $mlflow = Start-Process $python -PassThru -WindowStyle Hidden -ArgumentList "-m", "mlflow", "server", "--host", "127.0.0.1", "--port", "5001", "--backend-store-uri", "sqlite:///.agartha/mlflow.db"
     Write-Host "Starting MLflow."
-    foreach ($i in 1..60) { if (Test-Port 5000) { break }; Start-Sleep 1 }  # It creates its database first, so the app can log to it.
+    foreach ($i in 1..60) { if (Test-Port 5001) { break }; Start-Sleep 1 }  # It creates its database first, so the app can log to it.
 }
 
 $docker = Get-Command docker -ErrorAction SilentlyContinue
 if ($docker) { docker compose up -d prometheus grafana }
 if (-not $docker -or $LASTEXITCODE -ne 0) { Write-Host "Docker is not running, so Grafana is off. The rest works. Open Docker Desktop and run this again to get it." }
 
-Write-Host "App: http://127.0.0.1:$Port   MLflow: http://localhost:5000   Grafana: http://localhost:3000"
+Write-Host "App: http://127.0.0.1:$Port   MLflow: http://localhost:5001   Grafana: http://localhost:3000"
 try {
     & $python -W ignore -m uvicorn agartha.main:app --host 127.0.0.1 --port $Port
 } finally {

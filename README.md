@@ -15,9 +15,9 @@ git clone https://github.com/mehdiev/agartha.git
 cd agartha
 ```
 
-### Any computer, with Docker
+### Mac, Windows or Linux, with Docker
 
-Open Docker Desktop, then run this. The first build takes several minutes. It needs ports 8000, 5000, 3000 and 9090 free. On a Mac, port 5000 is often taken by AirPlay Receiver: turn it off in System Settings first.
+Open Docker Desktop, then run this. The first build takes several minutes. It needs ports 8000, 5001, 3000 and 9090 free.
 
 ```
 docker compose up --build
@@ -36,7 +36,7 @@ powershell -ExecutionPolicy Bypass -File .\run.ps1
 | Page | Address |
 |---|---|
 | App | http://127.0.0.1:8000 |
-| MLflow, the model runs | http://localhost:5000 |
+| MLflow, the model runs | http://localhost:5001 |
 | Grafana, the live dashboard | http://localhost:3000 |
 
 The first page takes a few seconds because the model trains then. News and the research papers for Ask download by themselves in the first minutes. To try Cases, add one of the PDFs in `docs/real-cases/`.
@@ -145,7 +145,7 @@ $env:PYTHONPATH="backend"
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the diagram, data flow and design choices.
 
-- **MLflow.** Each trained model is logged once per dataset version: parameters, walk-forward metrics, coefficients and the pipeline, registered as `agartha-distress`. `docker compose up mlflow` serves the UI on http://127.0.0.1:5000.
+- **MLflow.** Each trained model is logged once per dataset version: parameters, walk-forward metrics, coefficients and the pipeline, registered as `agartha-distress`. `docker compose up mlflow` serves the UI on http://127.0.0.1:5001.
 - **Prometheus and Grafana.** The app exposes `/metrics`. `docker compose up` starts Prometheus (9090) and Grafana (3000) with the dashboard "Agartha: service and model" already loaded. Grafana opens read-only without login; the admin password is `GRAFANA_ADMIN_PASSWORD` (default `agartha-local`, change it on a shared machine).
 - **Projects.** Cases takes a company with a sector, a document and optional key figures, and returns failure and survive percentages. `docs/real-cases/` holds 17 real-bankruptcy PDFs across sectors to upload.
 - **Sectors.** The demo cohort covers 15 sectors.

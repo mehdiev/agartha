@@ -411,4 +411,4 @@ def monitor():
         except httpx.HTTPError:
             return False
     return {"grafana": {"url": "http://localhost:3000", "up": up(os.getenv("GRAFANA_CHECK_URL", "http://127.0.0.1:3000") + "/api/health")},
-            "mlflow": {"url": "http://localhost:5000", "up": up(os.getenv("MLFLOW_CHECK_URL", "http://127.0.0.1:5000") + "/health")}}
+            "mlflow": {"url": "http://localhost:5001", "up": up(os.getenv("MLFLOW_CHECK_URL", "http://127.0.0.1:5001") + "/health")}}
