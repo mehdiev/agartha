@@ -1,0 +1,13 @@
+.venv/
+.cache/
+.agartha/
+.scratch/
+__pycache__/
+*.py[cod]
+node_modules/
+dist/
+.env
+.pytest_cache/
+*.tsbuildinfo
+# Out of date
+docs/Agartha-project-guide.pdf

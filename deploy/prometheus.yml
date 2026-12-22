@@ -1,0 +1,8 @@
+# Prometheus reads the app's /metrics every 15 seconds. Grafana reads from Prometheus.
+global:
+  scrape_interval: 15s
+scrape_configs:
+  - job_name: agartha
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["web:8000", "host.docker.internal:8000"]  # The app in Docker, or started with run.ps1. Only one can hold port 8000.

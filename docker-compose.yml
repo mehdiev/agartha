@@ -1,0 +1,55 @@
+# web: API plus UI.  news: scheduled feed ingestion.  mlflow: experiment tracking UI.
+# prometheus: scrapes web /metrics.  grafana: dashboards on top of prometheus.
+# web, news and mlflow share one volume, so the MLflow UI reads the runs that web writes.
+x-app: &app
+  build: .
+  env_file: [{ path: .env, required: false }]
+  volumes: ["agartha-data:/app/.agartha"]
+services:
+  web:
+    <<: *app
+    environment:
+      AGARTHA_ALLOWED_HOSTS: "127.0.0.1,localhost,[::1],web"
+      GRAFANA_CHECK_URL: http://grafana:3000
+      MLFLOW_CHECK_URL: http://mlflow:5000
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on: { mlflow: { condition: service_healthy } }  # MLflow creates its database first.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/v1/health')"]
+      interval: 5s
+      retries: 24
+  news:
+    <<: *app
+    command: ["python", "-m", "agartha.jobs", "news", "--every", "30"]
+    depends_on: { web: { condition: service_healthy } }
+  mlflow:
+    <<: *app
+    command: ["mlflow", "server", "--host", "0.0.0.0", "--port", "5000", "--backend-store-uri", "sqlite:////app/.agartha/mlflow.db",
+              "--default-artifact-root", "/app/.agartha/mlartifacts", "--serve-artifacts"]
+    ports: ["127.0.0.1:5000:5000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:5000/health')"]
+      interval: 5s
+      retries: 36
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes: ["./deploy/prometheus.yml:/etc/prometheus/prometheus.yml:ro", "prometheus-data:/prometheus"]
+    ports: ["127.0.0.1:9090:9090"]
+  grafana:
+    image: grafana/grafana:12.1.0
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_ALLOW_EMBEDDING: "true"  # The Monitor page shows the dashboard. Port 3000 is only open to this machine.
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-agartha-local}
+    volumes:
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: [prometheus]
+volumes:
+  agartha-data:
+  prometheus-data:
+  grafana-data:

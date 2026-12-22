@@ -1,0 +1,150 @@
+# Agartha
+
+Financial distress post-mortems and early warning from public filings. It is a risk tool, not a stock predictor.
+
+- **Post-mortems.** Which warning signs showed up 12 to 36 months before companies filed for bankruptcy.
+- **Early warning.** Each active company gets a distress probability, an explanation, a peer comparison, a stress test and risk-reduction options.
+- **News impact.** Free public feeds are ingested daily, tagged by event type and sector, and turned into a change in each company's modelled distress risk. No price forecasts.
+
+## Run it
+
+The real company data is in the repository, so there is nothing to import and no key or account is needed.
+
+```
+git clone https://github.com/mehdiev/agartha.git
+cd agartha
+```
+
+### Any computer, with Docker
+
+Open Docker Desktop, then run this. The first build takes several minutes.
+
+```
+docker compose up --build
+```
+
+### Windows, without building in Docker
+
+Needs [Python](https://www.python.org/downloads/) 3.11 or newer and [Node.js](https://nodejs.org) 22.12 or newer. Docker is optional: without it only Grafana is off. The first run installs everything.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\run.ps1
+```
+
+### Open it
+
+| Page | Address |
+|---|---|
+| App | http://127.0.0.1:8000 |
+| MLflow, the model runs | http://localhost:5000 |
+| Grafana, the live dashboard | http://localhost:3000 |
+
+The first page takes a few seconds because the model trains then. News and the research papers for Ask download by themselves in the first minutes. To try Cases, add one of the PDFs in `docs/real-cases/`.
+
+Two parts need your own settings. Copy `.env.example` to `.env` to add them:
+
+- `AGARTHA_EDGAR_CONTACT`, your name and email, lets the app read more SEC filings, such as the bankruptcy notices on the Failures pages. The SEC asks for it.
+- `ANTHROPIC_API_KEY` lets Claude write the answers in Ask. Without it, Ask shows the matching passages.
+
+### Refresh the real data
+
+`data/companies.sqlite3` holds 756 real companies, 491 of which went bankrupt. The first start copies it to `.agartha/`. Companies come from SEC EDGAR: every bankruptcy notice (8-K Item 1.03) since 2011, and a sample of listed companies. The SEC requires every client to identify itself, so put your own contact in the git-ignored `.env` file as `AGARTHA_EDGAR_CONTACT`. Agartha never invents one.
+
+```powershell
+$env:PYTHONPATH="backend"
+.\.venv\Scripts\python -m agartha.jobs ingest --active 600
+```
+
+Banks and insurers are left out, and so are companies with fewer than two usable annual reports. All failures are kept but survivors are sampled, so survivors are weighted back up when the usual failure rate is computed.
+
+## Architecture
+
+| Module | Job |
+|---|---|
+| `store.py` | SQLite: firms, annual filings (19 raw items), news, meta |
+| `edgar.py` | Failed-firm cohort (8-K Item 1.03), active sample, XBRL financials, SIC to sector |
+| `ratios.py` | 13 model ratios, Altman Z'', Beneish M |
+| `risk.py` | Dataset, logistic model, walk-forward validation, explanations |
+| `filings.py` | The bankruptcy notice and what management blamed, quoted from the filings |
+| `peers.py` | Sector and size peer medians, similar failures, warning-sign patterns, post-mortem timelines |
+| `actions.py` | Stress test, mitigation options re-scored through the model |
+| `news.py` | Feed fetch, dedupe, tagging, SEC 8-K parsing |
+| `impact.py` | Event type by sector shock table, exposure ranking |
+| `rag.py` | Research library (PwC and peer papers), passage search, cited answers |
+| `text.py` | Going-concern and liquidity language, year-over-year text diff |
+| `security.py` | Tokens, API keys, rate limit, quota, audit log, headers |
+| `api.py`, `main.py` | FastAPI under `/api/v1`, serves `frontend/dist` |
+| `jobs.py` | CLI: `demo`, `ingest`, `news` |
+
+Frontend: React 19, Vite, recharts, and the Glisse liquid-glass library. Glass is used only on the tab bar and the summary panel; all text sits on solid surfaces.
+
+## Model
+
+- **Target:** bankruptcy filing within 24 months after a 10-K is filed. Features are only what was known at the filing date, using first-reported values so restatements cannot leak hindsight.
+- **Features:** current, cash and interest-cover ratios, working capital, leverage, cash flow to liabilities, ROA, margin, growth, year-over-year changes, log size.
+- **Model:** L2 logistic regression (`C=0.3`, balanced class weights) on median-imputed ratios, each turned into its rank among all reports. Real filings have heavy tails; ranks raised walk-forward AUC from 0.79 to 0.82. The intercept is shifted by `logit(base_rate)` to restore the true prior.
+- **Validation:** walk-forward by filing year. Training rows are only those whose 24-month outcome was known before the test year. Reported: AUC, AUC of Altman Z'' alone, PR-AUC, Brier score, recall in the top decile, per-year AUC.
+- **Explanation:** per-feature contribution `coef * (rank - mean rank)`.
+- **Bands:** probability against the base rate: low under 1x, watch 1 to 3x, elevated 3 to 8x, high over 8x.
+- **Stress test:** 50% of costs vary with revenue, 50% of debt floats, tax 21%. Inputs are revenue %, cost %, rate bp and extra inventory days.
+
+## News pipeline
+
+Feeds: SEC 8-K Atom, SEC press, Fed, EIA, BBC Business, three Google News RSS queries. Conditional GET (ETag, Last-Modified), at most one request per second per host, retry with back-off on 429 and 5xx. A failed feed is skipped and shown in the UI. Items are deduplicated by a hash of the normalised title, timestamps are clamped to now, 60-day retention. Event types: supply chain, commodity, macro and rates, regulatory and legal, demand. SEC 8-K Items 1.03, 2.04, 3.01 and 4.02 are marked as distress.
+
+Impact: each event type has an assumed shock per sector (`impact.SHOCKS`). A company is re-scored under that shock; the change in probability is the impact. The sizes are stated assumptions, not measured effects.
+
+## Research library (RAG)
+
+Papers from PwC, Allianz Trade and other firms that publish on insolvency and credit are stored as text, split into passages and searched with BM25 plus TF-IDF. The Ask page returns the best passages with their source, and a written answer with `[n]` citations when `ANTHROPIC_API_KEY` is set (only the question and retrieved passages are sent).
+
+```powershell
+python -m agartha.jobs docs                      # the built-in PwC and peer list
+python -m agartha.jobs docs https://example.com/paper.pdf
+```
+
+On the Ask page you can also paste or choose one document; the answer then comes only from it, and it is not stored. Links must be public http(s) addresses; private and local addresses are refused. Scanned PDFs have no text layer and are rejected.
+
+## Real cases (public bankruptcy data)
+
+The Cases tab uses the UCI "Taiwanese Bankruptcy Prediction" data: 6,819 listed firms (1999 to 2009), 220 failed, 94 usable ratios, firms anonymous. `POST /api/v1/cases/start` (or the button) downloads it into `.agartha/` and trains three small neural networks (32-16) on quantile-normalised ratios, with failed firms oversampled and the probability shifted back to the true base rate. Every score shown is out-of-fold from 5-fold cross validation. A logistic model is reported beside it: the network does not beat it (AUC 0.93 for both).
+
+- **Look-alikes:** firms that did not fail in the data but score closest to the ones that did.
+- **What could have changed it:** a greedy search sets one ratio at a time to the median of healthy firms and keeps the change that lowers the score most, skipping near-duplicate ratios. It shows what the model associates with failure, not proof of cause.
+- **Consultant:** `GET /api/v1/cases/{id}/consult` retrieves library passages for each change and, with `ANTHROPIC_API_KEY`, has Claude write the memo. Without a key it returns the passages. Memos are cached per firm.
+
+## Live news
+
+The server re-reads the free feeds every `AGARTHA_NEWS_MINUTES` minutes (default 15, 0 turns it off) while it runs, and the News page reloads the stored list every minute. `python -m agartha.jobs news --every 30` does the same without the server.
+
+## Tests
+
+```powershell
+$env:PYTHONPATH="backend"
+.\.venv\Scripts\python -W ignore -m unittest discover -s backend/tests
+```
+
+32 tests: ratios, case network and what-if, label leakage, walk-forward, calibration, stress, news parsing and dedupe, EDGAR parsing, library answers, API routes.
+
+## Limits
+
+- The synthetic demo cohort comes from a generator that shares assumptions with the model, so its validation scores are circular. They only prove the pipeline runs.
+- The "with the fixes" lines show what the model links to lower risk. They are not proof that a company would have survived.
+- Few firms fail, so probabilities are noisy; the ranking matters more than the exact figure.
+- Keyword news tagging misses negation and non-English stories.
+- Not investment advice.
+
+## MVP roadmap
+
+1. Add text features (going-concern language) to the model, not only the side panel.
+2. Add a gradient-boosted challenger and calibration plots.
+3. Alerts when a watched company's band changes.
+
+## Architecture, MLflow and Grafana
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the diagram, data flow and design choices.
+
+- **MLflow.** Each trained model is logged once per dataset version: parameters, walk-forward metrics, coefficients and the pipeline, registered as `agartha-distress`. `docker compose up mlflow` serves the UI on http://127.0.0.1:5000.
+- **Prometheus and Grafana.** The app exposes `/metrics`. `docker compose up` starts Prometheus (9090) and Grafana (3000) with the dashboard "Agartha: service and model" already loaded. Grafana opens read-only without login; the admin password is `GRAFANA_ADMIN_PASSWORD` (default `agartha-local`, change it on a shared machine).
+- **Projects.** Cases takes a company with a sector, a document and optional key figures, and returns failure and survive percentages. `docs/real-cases/` holds 17 real-bankruptcy PDFs across sectors to upload.
+- **Sectors.** The demo cohort covers 15 sectors.

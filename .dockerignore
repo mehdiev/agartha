@@ -1,0 +1,8 @@
+.venv
+.agartha
+.scratch
+.env
+**/node_modules
+**/__pycache__
+frontend/dist
+.git
