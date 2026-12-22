@@ -23,6 +23,9 @@ if (-not (Test-Path ".\.venv\ready")) {
     if (-not (Test-Path $python)) { Stop-Setup "Python was not found. Install Python 3.11 or newer from python.org, then run this again." }
     & $python -m pip install --disable-pip-version-check -q -r backend\requirements.txt
     if ($LASTEXITCODE -ne 0) { Stop-Setup "The Python packages did not install. Check the internet connection and that Python is 3.11 or newer, then run this again." }
+    Write-Host "First run: loading the packages once. Windows checks each new file, so this can take several minutes. Later starts are fast."
+    & $python -W ignore -c "import mlflow.sklearn, mlflow.server, agartha.main"
+    if ($LASTEXITCODE -ne 0) { Stop-Setup "The Python packages did not load. The message above says why." }
     New-Item -ItemType File ".\.venv\ready" -Force | Out-Null
 }
 if (-not (Test-Path ".\frontend\dist\index.html")) {

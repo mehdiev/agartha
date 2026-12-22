@@ -175,7 +175,7 @@ export default function Home() {
           {overview.data?.risers[0] && <RiseCard top={overview.data.risers[0]} base={meta.base_rate ?? 0} />}
           <div className="pair">
             {caught != null && <a className="card black" href="#/monitor"><span>Model check</span><b>{pct(caught)}</b><span>of failures were in the riskiest tenth</span></a>}
-            <section className="card centre"><p><b>{meta.failed} real bankruptcies</b><span className="sub">See what went wrong</span></p><a className="go" href="#/failures">Open failures</a></section>
+            <section className="card centre"><p><b>{meta.failed} bankruptcy notices</b><span className="sub">See what went wrong</span></p><a className="go" href="#/failures">Open failures</a></section>
           </div>
         </div>
         <div>

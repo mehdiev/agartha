@@ -35,7 +35,7 @@ export function FailureList() {
         </label>
         <a className="chip add-project" href="#/cases">Add a project</a>
       </div>
-      <Block title="Failed companies" note="Failure chance is the model's score on the last report before the filing. Survive is the rest.">
+      <Block title="Failed companies" note="Failure chance is the model's score on the last report before the filing. Survive is the rest. A notice can be about a subsidiary only, so read it before judging the company.">
         <ul className="rows">{data.firms.filter((f) => !sector || f.sector === sector).map((f) => (
           <li key={f.cik}><a className="row row-grid fail-row" href={`#/failures/${f.cik}`}>
             <span className="cell"><b>{f.name}</b><span className="sub">{f.sector}</span></span>
@@ -59,7 +59,7 @@ export function FailureDetail({ cik }: { cik: string }) {
       <a className="back" href="#/failures">All post-mortems</a>
       <div className="intro">
         <h1>{data.name}</h1>
-        <p>{data.sector}. Filed for bankruptcy on {date(data.failed!)}. In its last report, {Math.round(last.months_before ?? 0)} months before, the model put its chance of failing at {pct(last.probability, 1)}.</p>
+        <p>{data.sector}. Filed a bankruptcy notice on {date(data.failed!)}. In its last report, {Math.round(last.months_before ?? 0)} months before, the model put its chance of failing at {pct(last.probability, 1)}.</p>
       </div>
       <StoryView s={data} />
     </>

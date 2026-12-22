@@ -276,6 +276,19 @@ class CaseTests(unittest.TestCase):
             cases._state = {}
 
 
+class LogTests(unittest.TestCase):
+    def test_access_log_keeps_its_values_and_hides_keys(self):
+        import logging
+        from uvicorn.logging import AccessFormatter
+        from agartha.security import Redactor
+        key = "agk_" + "a1B2" * 5
+        record = logging.LogRecord("uvicorn.access", 20, "", 0, '%s - "%s %s HTTP/%s" %d', ("127.0.0.1", "GET", "/x?k=" + key, "1.1", 200), None)
+        Redactor().filter(record)
+        line = AccessFormatter('%(client_addr)s "%(request_line)s" %(status_code)s', use_colors=False).format(record)
+        self.assertIn("127.0.0.1", line)
+        self.assertNotIn(key, line)
+
+
 class ApiTests(unittest.TestCase):
     client = TestClient(app)
 

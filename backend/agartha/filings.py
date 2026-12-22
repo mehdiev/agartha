@@ -9,7 +9,7 @@ from . import causal, edgar, rag, reasons, store, text
 
 NOTICE = re.compile(r"item\s*1\.03\.?[\s.]*bankruptcy\s+or\s+receivership[\s.]*", re.I)
 NEXT_ITEM = re.compile(r"\bitem\s*\d\.\d\d\b", re.I)
-BOILERPLATE = re.compile(r"incorporated (?:herein )?by reference|forward-looking|jointly administer|under the caption|first.day|debtors?.in.possession|\bmotions?\b|available online", re.I)
+BOILERPLATE = re.compile(r"incorporated (?:herein )?by reference|forward-looking|jointly administer|under the caption|first.day|debtors?.in.possession|\bmotions?\b|available online|duly caused|hereunto|/s/|introductory note|^the information (?:set forth |contained )?in item", re.I)
 DEFINED = re.compile(r"\s*\((?:(?:the|each|collectively|together|such|as|or)\b[^()]*)?[“\"][^()]*\)", re.I)
 ABBREVIATED = re.compile(r"(?:\b(?:Inc|Corp|Co|Ltd|No|Mr|Ms|v|[A-Z])|U\.S|et al)\.$")
 

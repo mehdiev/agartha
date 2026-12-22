@@ -97,7 +97,10 @@ def scan_text(text: str) -> list[str]:
 
 class Redactor(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
-        record.msg, record.args = redact(record.getMessage()), ()
+        if record.name == "uvicorn.access" and isinstance(record.args, tuple):  # Its formatter needs the five separate values.
+            record.args = tuple(redact(a) if isinstance(a, str) else a for a in record.args)
+        else:
+            record.msg, record.args = redact(record.getMessage()), ()
         return True
 
 

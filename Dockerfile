@@ -15,6 +15,6 @@ COPY data/ data/
 COPY --from=frontend /app/frontend/dist frontend/dist
 RUN useradd --create-home agartha && mkdir -p .agartha && chown agartha .agartha
 USER agartha
-ENV PYTHONPATH=/app/backend
+ENV PYTHONPATH=/app/backend GIT_PYTHON_REFRESH=quiet
 EXPOSE 8000
 CMD ["uvicorn", "agartha.main:app", "--host", "0.0.0.0", "--port", "8000"]

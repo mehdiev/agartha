@@ -207,7 +207,7 @@ export default function Company({ cik }: { cik: string }) {
   return (
     <>
       <a className="back" href="#/">All companies</a>
-      {c.firm.failed && <p className="banner banner-hot" role="note">This company filed for bankruptcy on {date(c.firm.failed)}. <a href={`#/failures/${c.firm.cik}`}>See the post-mortem</a>.</p>}
+      {c.firm.failed && <p className="banner banner-hot" role="note">This company filed a bankruptcy notice on {date(c.firm.failed)}. <a href={`#/failures/${c.firm.cik}`}>See the post-mortem</a>.</p>}
       <div className="firm-top">
         <section className="reed firm-card" aria-label="Summary">
           <div><h1>{c.firm.name}</h1><p>{[c.firm.ticker, c.firm.sector, c.firm.size + " cap"].filter(Boolean).join(", ")}</p></div>

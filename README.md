@@ -17,7 +17,7 @@ cd agartha
 
 ### Any computer, with Docker
 
-Open Docker Desktop, then run this. The first build takes several minutes.
+Open Docker Desktop, then run this. The first build takes several minutes. It needs ports 8000, 5000, 3000 and 9090 free. On a Mac, port 5000 is often taken by AirPlay Receiver: turn it off in System Settings first.
 
 ```
 docker compose up --build
@@ -25,7 +25,7 @@ docker compose up --build
 
 ### Windows, without building in Docker
 
-Needs [Python](https://www.python.org/downloads/) 3.11 or newer and [Node.js](https://nodejs.org) 22.12 or newer. Docker is optional: without it only Grafana is off. The first run installs everything.
+Needs [Python](https://www.python.org/downloads/) 3.11 or newer and [Node.js](https://nodejs.org) 22.12 or newer. Docker is optional: without it only Grafana is off. The first run installs everything and can take 10 to 15 minutes. Later starts are fast.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\run.ps1
@@ -48,7 +48,7 @@ Two parts need your own settings. Copy `.env.example` to `.env` to add them:
 
 ### Refresh the real data
 
-`data/companies.sqlite3` holds 756 real companies, 491 of which went bankrupt. The first start copies it to `.agartha/`. Companies come from SEC EDGAR: every bankruptcy notice (8-K Item 1.03) since 2011, and a sample of listed companies. The SEC requires every client to identify itself, so put your own contact in the git-ignored `.env` file as `AGARTHA_EDGAR_CONTACT`. Agartha never invents one.
+`data/companies.sqlite3` holds 756 real companies, 491 of which filed a bankruptcy notice. The first start copies it to `.agartha/`. Companies come from SEC EDGAR: every bankruptcy notice (8-K Item 1.03) since 2011, and a sample of listed companies. The SEC requires every client to identify itself, so put your own contact in the git-ignored `.env` file as `AGARTHA_EDGAR_CONTACT`. Agartha never invents one.
 
 ```powershell
 $env:PYTHONPATH="backend"
@@ -124,12 +124,13 @@ $env:PYTHONPATH="backend"
 .\.venv\Scripts\python -W ignore -m unittest discover -s backend/tests
 ```
 
-32 tests: ratios, case network and what-if, label leakage, walk-forward, calibration, stress, news parsing and dedupe, EDGAR parsing, library answers, API routes.
+33 tests: ratios, case network and what-if, label leakage, walk-forward, calibration, stress, news parsing and dedupe, EDGAR parsing, library answers, API routes.
 
 ## Limits
 
 - The synthetic demo cohort comes from a generator that shares assumptions with the model, so its validation scores are circular. They only prove the pipeline runs.
 - The "with the fixes" lines show what the model links to lower risk. They are not proof that a company would have survived.
+- A company counts as failed when it filed an SEC bankruptcy notice (8-K Item 1.03). Some notices are about a subsidiary only, so the parent company may still be running. Read the linked notice before drawing a conclusion about a company.
 - Few firms fail, so probabilities are noisy; the ranking matters more than the exact figure.
 - Keyword news tagging misses negation and non-English stories.
 - Not investment advice.
