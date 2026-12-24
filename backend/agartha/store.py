@@ -23,6 +23,8 @@ CREATE TABLE IF NOT EXISTS reason_filings(id TEXT PRIMARY KEY, company TEXT, tic
                                           sentences INTEGER, causal INTEGER, rated INTEGER, added TEXT);
 CREATE TABLE IF NOT EXISTS reasons(filing TEXT, n INTEGER, sentence TEXT, causal REAL, sentiment TEXT, score REAL, PRIMARY KEY(filing, n));
 CREATE TABLE IF NOT EXISTS docs(id TEXT PRIMARY KEY, title TEXT, publisher TEXT, url TEXT, added TEXT, words INTEGER, body TEXT);
+CREATE TABLE IF NOT EXISTS predictions(cik TEXT, period TEXT, model TEXT, probability REAL, band TEXT, made TEXT, PRIMARY KEY(cik, period, model));
+CREATE TABLE IF NOT EXISTS model_versions(id TEXT PRIMARY KEY, trained TEXT, auc REAL, holdout_auc REAL, base_rate REAL, status TEXT, promoted TEXT);
 """
 
 

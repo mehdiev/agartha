@@ -3,6 +3,7 @@ import os
 import tempfile
 import unittest
 from datetime import datetime, timezone
+from types import SimpleNamespace
 
 import pandas as pd
 from fastapi.testclient import TestClient
@@ -13,7 +14,7 @@ os.environ["AGARTHA_DB"] = DB.name
 os.environ["AGARTHA_AUDIT_DB"] = DB.name + ".audit"
 os.environ["AGARTHA_MLFLOW"] = "0"
 
-from agartha import actions, cases, demo, edgar, news, peers, projects, rag, ratios, risk, store, text  # noqa: E402
+from agartha import actions, cases, demo, edgar, news, peers, projects, rag, ratios, registry, risk, store, text  # noqa: E402
 from agartha.main import app  # noqa: E402
 
 
@@ -333,6 +334,65 @@ class ApiTests(unittest.TestCase):
         self.assertIn("covenant", answer["sources"][0]["text"])
         self.assertEqual(self.client.post("/api/v1/library/add", json={"url": "http://127.0.0.1:8000/"}).status_code, 422)
         self.assertEqual(self.client.post("/api/v1/library/add", json={"title": "Tiny", "text": "too short"}).status_code, 422)
+
+
+class GovernanceTests(unittest.TestCase):
+    """Versions, the test set, the prediction log, promotion and rollback, drift and outcomes."""
+
+    def setUp(self):
+        self.model = risk.get_model()
+        self.original = registry.champion_id()
+
+    def tearDown(self):
+        registry.promote(self.original)
+        risk.reload_served()
+
+    def test_test_set_is_reported_apart_from_validation(self):
+        t = self.model.metrics["test"]
+        self.assertTrue(t["available"])
+        self.assertLess(t["train_rows"], len(self.model.resolved))
+        self.assertGreater(t["auc"], 0.5)
+        self.assertIn("auc_altman_only", t)
+
+    def test_predictions_are_logged_with_the_version_that_scored_them(self):
+        cik = self.model.df["cik"].iloc[0]
+        TestClient(app).get(f"/api/v1/companies/{cik}")
+        logged = store.read("SELECT model FROM predictions WHERE cik = ?", (cik,))
+        self.assertIn(self.model.version, set(logged["model"]))
+
+    def test_promotion_and_rollback_switch_the_served_version(self):
+        other = "0" * 12
+        registry.save(other, SimpleNamespace(pipe=self.model.pipe, base=self.model.base, metrics={"auc": 0.5}))
+        registry.promote(other)
+        risk.reload_served()
+        self.assertEqual(risk.get_model().version, other)
+        self.assertEqual(registry.rollback(), self.original)
+        risk.reload_served()
+        self.assertEqual(risk.get_model().version, self.original)
+
+    def test_a_version_without_its_file_cannot_be_promoted(self):
+        with self.assertRaises(KeyError):
+            registry.promote("f" * 12)
+
+    def test_drift_and_simulation_cover_every_ratio(self):
+        report = registry.drift(self.model)
+        self.assertEqual(len(report["features"]), len(ratios.MODEL_FEATURES))
+        self.assertIn("mean_after", registry.simulate(self.model, "current_ratio", 1.0))
+
+    def test_psi_is_zero_for_the_same_sample_and_large_for_a_shift(self):
+        import numpy as np
+        x = np.random.default_rng(1).normal(size=500)
+        self.assertLess(registry.psi(x, x), 1e-6)
+        self.assertGreater(registry.psi(x, x + 2), 0.25)
+
+    def test_monitoring_and_version_routes_answer(self):
+        client = TestClient(app)
+        self.assertEqual(client.get("/api/v1/model/versions").status_code, 200)
+        body = client.get("/api/v1/monitoring?feature=current_ratio&shift=0.5").json()
+        self.assertIn("outcomes", body)
+        self.assertIn("simulation", body)
+        self.assertEqual(client.get("/api/v1/monitoring?feature=nope").status_code, 422)
+        self.assertEqual(client.post("/api/v1/model/promote", json={"version": "f" * 12}).status_code, 404)
 
 
 if __name__ == "__main__":

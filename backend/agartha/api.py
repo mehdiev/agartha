@@ -9,7 +9,7 @@ import pandas as pd
 from fastapi import APIRouter, HTTPException, Path, Query
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from . import actions, cases, causal, demo, edgar, filings, impact, news, peers, projects, rag, reasons, risk, store, text
+from . import actions, cases, causal, demo, edgar, filings, impact, news, peers, projects, rag, reasons, registry, risk, store, text
 from .ratios import LABELS, zone
 
 router = APIRouter(prefix="/api/v1")
@@ -131,6 +131,7 @@ def company(cik: Cik):
     score = risk.firm_score(m, cik)
     if score is None:
         raise HTTPException(404, "Unknown company.")
+    registry.log_prediction(m.version, cik, score["asof"]["period"], score["probability"], score["band"])
     rows = m.df[m.df["cik"] == cik].iloc[-1]
     failed = None if pd.isna(rows["bankrupt_date"]) else rows["bankrupt_date"].date().isoformat()
     sector = rows["sector"]

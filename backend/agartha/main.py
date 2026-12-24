@@ -17,6 +17,7 @@ from fastapi import Request, Response
 
 from . import metrics, news, rag, store
 from .api import router as api_router
+from .governance import router as governance_router
 from .security import harden, router as security_router
 
 VERSION = "3.0.0"
@@ -49,7 +50,7 @@ async def lifespan(_):
 
 
 app = FastAPI(title="Agartha distress API", version=VERSION, lifespan=lifespan)
-for router in (api_router, security_router):
+for router in (api_router, security_router, governance_router):
     app.include_router(router)
 
 

@@ -16,11 +16,12 @@ from sklearn.metrics import average_precision_score, brier_score_loss, roc_auc_s
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import QuantileTransformer
 
-from . import store
+from . import registry, store
 from .ratios import LABELS, MODEL_FEATURES, features_from, zone
 
 HORIZON = 24  # months
 GAP_DAYS = 400  # A prior year more than this far back is not "the previous year".
+HOLDOUT_YEARS = 2  # The last filing years: a test set reported apart from the walk-forward validation.
 _cache: dict = {}
 _lock = Lock()
 
@@ -75,16 +76,20 @@ def _shift(base: float) -> float:
 
 
 class Model:
-    def __init__(self, df: pd.DataFrame):
+    def __init__(self, df: pd.DataFrame, stored: dict | None = None):
         self.df = df
+        self.version: str | None = None  # Set by get_model: the registry version this model is served as.
         data_end = df["filed"].max()
         self.resolved = df[df["filed"] + pd.Timedelta(days=int(HORIZON * 30.44)) <= data_end]
         self.weight = float(store.get_meta("survivor_weight", "1"))
-        self.base = self._base(self.resolved)
         self._asof: dict = {}
+        if stored:  # A version kept earlier: its fitted pipeline and metrics, scored on the current data.
+            self.base, self.pipe, self.metrics = stored["base"], stored["pipe"], stored["metrics"]
+        else:
+            self.base = self._base(self.resolved)
+            self.pipe = _fit(self.resolved)
+            self.metrics = self._validate() | {"test": self._holdout()}
         self.shift = _shift(self.base)
-        self.pipe = _fit(self.resolved)
-        self.metrics = self._validate()
         self.coef = dict(zip(MODEL_FEATURES, self.pipe.named_steps["logisticregression"].coef_[0]))
         self.mean = self.ranks(self.resolved).mean()
 
@@ -142,6 +147,24 @@ class Model:
                 "recall_top_decile": round(float(truth[top].sum() / truth.sum()), 3), "per_year": per_year,
                 "test_rows": int(len(truth)), "test_failures": int(truth.sum())}
 
+    def _holdout(self) -> dict:
+        """Test set: the last HOLDOUT_YEARS filing years. Trained only on filings whose outcome was known before they began,
+        so no year in the test set helped fit it. Reported beside the walk-forward validation, not instead of it."""
+        r = self.resolved
+        years = sorted(int(y) for y in r["filed"].dt.year.unique())
+        if len(years) <= HOLDOUT_YEARS:
+            return {"available": False}
+        start = years[-HOLDOUT_YEARS]
+        train, test = self._known_by(start), r[r["filed"].dt.year >= start]
+        if train["y"].sum() < 5 or test["y"].sum() < 1 or test["y"].nunique() < 2:
+            return {"available": False}
+        p = _sigmoid(_logit(_fit(train), test, _shift(self._base(train))))
+        reference = -test["altman_z"].fillna(test["altman_z"].median())  # The textbook score alone, same rows.
+        return {"available": True, "from_year": start, "to_year": years[-1], "train_rows": int(len(train)),
+                "rows": int(len(test)), "failures": int(test["y"].sum()), "auc": round(float(roc_auc_score(test["y"], p)), 3),
+                "auc_altman_only": round(float(roc_auc_score(test["y"], reference)), 3),
+                "brier": round(float(brier_score_loss(test["y"], p)), 4)}
+
     def probability(self, frame: pd.DataFrame) -> np.ndarray:
         return _sigmoid(_logit(self.pipe, frame, self.shift))
 
@@ -166,10 +189,35 @@ def get_model() -> Model | None:
         if _cache.get("stamp") != stamp:
             df = dataset()
             _cache.clear()
-            _cache.update(stamp=stamp, model=Model(df) if len(df) and df["y"].sum() >= 5 else None)
-            if _cache["model"]:
-                _track(_cache["model"], stamp)
-        return _cache["model"]
+            _cache.update(stamp=stamp, df=df, candidate=None, model=None)
+            if len(df) and df["y"].sum() >= 5:
+                candidate = Model(df)
+                candidate.version = stamp
+                registry.save(stamp, candidate)
+                registry.ensure_champion(stamp)
+                _track(candidate, stamp)
+                _cache.update(candidate=candidate, model=_serving(df, candidate))
+        return _cache.get("model")
+
+
+def _serving(df: pd.DataFrame, candidate: Model) -> Model:
+    """The model the app answers with: the champion. It changes only by an explicit promotion or rollback."""
+    champion = registry.champion_id()
+    if champion in (None, candidate.version):
+        return candidate
+    stored = registry.load(champion)
+    if stored is None:
+        return candidate  # The champion's file is gone: serve the newest model rather than nothing.
+    served = Model(df, stored=stored)
+    served.version = champion
+    return served
+
+
+def reload_served() -> None:
+    """Switch the served model after a promotion or rollback. Nothing is retrained."""
+    with _lock:
+        if _cache.get("candidate") is not None:
+            _cache["model"] = _serving(_cache["df"], _cache["candidate"])
 
 
 def _track(model: Model, stamp) -> None:
