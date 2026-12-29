@@ -1,0 +1,27 @@
+schema: '2.0'
+stages:
+  evaluate:
+    cmd: cd backend && python -m agartha.pipeline
+    deps:
+    - path: backend/agartha
+      hash: md5
+      md5: e3b0e092d2305022fa7e3ac9f75691ee.dir
+      size: 207616
+      nfiles: 29
+    - path: data/companies.sqlite3
+      hash: md5
+      md5: 7e1554a9d6c6ffbc0bdd45f62ff828b7
+      size: 1478656
+    outs:
+    - path: feature_repo/data/company_features.parquet
+      hash: md5
+      md5: 8f78940b35093a5256d0f6b80f1bb99f
+      size: 686808
+    - path: reports/drift.html
+      hash: md5
+      md5: 06efae9f0f5e0921d5acbb95af1dc13c
+      size: 4534001
+    - path: reports/metrics.json
+      hash: md5
+      md5: 61b8325a5ee18440532a8eb492f34341
+      size: 1690

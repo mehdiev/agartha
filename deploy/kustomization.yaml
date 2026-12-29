@@ -1,0 +1,18 @@
+# The same five services as docker-compose.yml, on Kubernetes: kubectl apply -k deploy
+# It lives here, not in k8s/, because kustomize only reads files below its own folder and both setups share prometheus.yml and grafana/.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: agartha
+resources:
+  - k8s/namespace.yaml
+  - k8s/app.yaml
+  - k8s/monitoring.yaml
+configMapGenerator:
+  - name: prometheus-config
+    files: [prometheus.yml]
+  - name: grafana-datasources
+    files: [grafana/provisioning/datasources/prometheus.yml]
+  - name: grafana-providers
+    files: [grafana/provisioning/dashboards/agartha.yml]
+  - name: grafana-dashboards
+    files: [grafana/dashboards/agartha.json]

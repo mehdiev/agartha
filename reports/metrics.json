@@ -1,0 +1,86 @@
+{
+  "version": "d5305a054081",
+  "champion": "d5305a054081",
+  "rows": 5897,
+  "metrics": {
+    "available": true,
+    "auc": 0.821,
+    "auc_altman_only": 0.779,
+    "pr_auc": 0.142,
+    "base_rate": 0.023,
+    "brier": 0.0214,
+    "recall_top_decile": 0.634,
+    "per_year": [
+      {
+        "year": 2015,
+        "auc": 0.779,
+        "failures": 73
+      },
+      {
+        "year": 2016,
+        "auc": 0.854,
+        "failures": 53
+      },
+      {
+        "year": 2017,
+        "auc": 0.84,
+        "failures": 42
+      },
+      {
+        "year": 2018,
+        "auc": 0.84,
+        "failures": 55
+      },
+      {
+        "year": 2019,
+        "auc": 0.785,
+        "failures": 84
+      },
+      {
+        "year": 2020,
+        "auc": 0.787,
+        "failures": 47
+      },
+      {
+        "year": 2021,
+        "auc": 0.87,
+        "failures": 26
+      },
+      {
+        "year": 2022,
+        "auc": 0.833,
+        "failures": 82
+      },
+      {
+        "year": 2023,
+        "auc": 0.844,
+        "failures": 108
+      },
+      {
+        "year": 2024,
+        "auc": 0.901,
+        "failures": 66
+      }
+    ],
+    "test_rows": 3827,
+    "test_failures": 636,
+    "test": {
+      "available": true,
+      "from_year": 2023,
+      "to_year": 2024,
+      "train_rows": 3875,
+      "rows": 717,
+      "failures": 174,
+      "auc": 0.867,
+      "auc_altman_only": 0.818,
+      "brier": 0.2068
+    }
+  },
+  "drift": {
+    "file": "reports\\drift.html",
+    "current_year": 2026,
+    "current_rows": 268,
+    "reference_rows": 5339
+  },
+  "features": "feature_repo\\data\\company_features.parquet"
+}

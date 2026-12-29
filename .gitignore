@@ -11,3 +11,12 @@ dist/
 *.tsbuildinfo
 # Out of date
 docs/Agartha-project-guide.pdf
+
+# DVC local storage, Terraform state and the Feast stores: all rebuilt by a command.
+.dvc-storage/
+.terraform/
+*.tfstate
+*.tfstate.*
+deploy/terraform/kubeconfig
+feature_repo/data/registry.db
+feature_repo/data/online_store.db

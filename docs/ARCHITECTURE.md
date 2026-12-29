@@ -81,6 +81,14 @@ A scrape reads only what is already loaded and cheap counts from SQLite; it neve
 
 The dashboard has stat tiles for the model (AUC against the Altman baseline, Brier, recall in the top decile), news freshness, request rate and p95 latency per route, 5xx errors, and firm and document counts.
 
+## Pipelines and deployment
+
+- **Evaluation pipeline:** `pipeline.py` validates the data (Pandera), evaluates the model and writes the Evidently drift report. DVC (`dvc.yaml`) and Prefect (`flows.py`) both call it. It never changes the served model.
+- **Feature store:** `feature_repo/` defines the 13 ratios in Feast, with current values and values as known on a past date. The app still computes its own ratios.
+- **Kubernetes:** `deploy/k8s/` runs the same five services. Each has one replica, because SQLite allows one writer.
+- **Terraform:** `deploy/terraform/` creates a local kind cluster, loads the image and applies those files.
+- **CI:** `.github/workflows/ci.yml` tests the backend, builds the pages, starts the image and checks the Kubernetes and Terraform files. Deployment stays manual.
+
 ## Design choices a reviewer may ask about
 
 - **Why logistic regression, not a neural network?** On the Taiwan benchmark three MLPs reach AUC 0.932 against 0.935 for logistic regression, so the network does not earn its complexity. The network stays as a documented benchmark.

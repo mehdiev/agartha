@@ -1,0 +1,12 @@
+stages:
+  evaluate:
+    cmd: cd backend && python -m agartha.pipeline
+    deps:
+      - backend/agartha
+      - data/companies.sqlite3
+    outs:
+      - reports/drift.html
+      - feature_repo/data/company_features.parquet
+    metrics:
+      - reports/metrics.json:
+          cache: false

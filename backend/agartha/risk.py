@@ -16,7 +16,7 @@ from sklearn.metrics import average_precision_score, brier_score_loss, roc_auc_s
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import QuantileTransformer
 
-from . import registry, store
+from . import registry, schemas, store
 from .ratios import LABELS, MODEL_FEATURES, features_from, zone
 
 HORIZON = 24  # months
@@ -52,7 +52,7 @@ def dataset() -> pd.DataFrame:
     df["y"] = (df["bankrupt_date"].notna() & (months <= HORIZON)).astype(int)
     df["months_to_failure"] = months.where(df["bankrupt_date"].notna())
     df["size"] = df.groupby("sector")["assets"].transform(lambda s: pd.qcut(s.rank(method="first"), 3, labels=["small", "mid", "large"]).astype(str))
-    return df.reset_index(drop=True)
+    return schemas.check_training(df.reset_index(drop=True))
 
 
 def _fit(frame: pd.DataFrame):

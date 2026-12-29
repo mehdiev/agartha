@@ -1,0 +1,55 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      AGARTHA_MLFLOW: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install poetry
+      - run: poetry install --with dev --no-interaction
+      - run: poetry run pytest -q
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+
+  # The checks the test job cannot see: does the image start, and are the Kubernetes and Terraform files valid?
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t agartha:local .
+      - name: Start the image and wait for the model
+        run: |
+          docker run -d --name app -p 8000:8000 -e AGARTHA_MLFLOW=0 -e AGARTHA_NEWS_MINUTES=0 agartha:local
+          curl --retry 30 --retry-delay 2 --retry-all-errors -fsS http://127.0.0.1:8000/api/v1/health || { docker logs app; exit 1; }
+          curl -fsS http://127.0.0.1:8000/api/v1/meta | grep -q '"ready":true' || { docker logs app; exit 1; }
+      - run: kubectl kustomize deploy > /dev/null
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform -chdir=deploy/terraform init -backend=false && terraform -chdir=deploy/terraform validate

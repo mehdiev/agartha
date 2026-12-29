@@ -39,7 +39,7 @@ powershell -ExecutionPolicy Bypass -File .\run.ps1
 | MLflow, the model runs | http://localhost:5001 |
 | Grafana, the live dashboard | http://localhost:3000 |
 
-The first page takes a few seconds because the model trains then. News and the research papers for Ask download by themselves in the first minutes. To try Cases, add one of the PDFs in `docs/real-cases/`.
+The first page takes a few seconds because the model trains then. News and the research papers for Ask download by themselves in the first minutes. To try Cases, add one of the three annual reports in `docs/fichiers-test/` (type the company name: NVIDIA, Big Lots or Fisker) or a PDF from `docs/real-cases/`.
 
 Two parts need your own settings. Copy `.env.example` to `.env` to add them:
 
@@ -56,6 +56,34 @@ $env:PYTHONPATH="backend"
 ```
 
 Banks and insurers are left out, and so are companies with fewer than two usable annual reports. All failures are kept but survivors are sampled, so survivors are weighted back up when the usual failure rate is computed.
+
+## DevOps tools
+
+| Tool | Where | Command |
+|---|---|---|
+| Poetry, pytest | `backend/pyproject.toml` | `cd backend && poetry install && poetry run pytest` |
+| Pandera | `schemas.py`, checked before every training | |
+| GitHub Actions | `.github/workflows/ci.yml` | runs on push: tests, page build, image start, Kubernetes and Terraform checks |
+| DVC, local storage | `dvc.yaml`, `.dvc/config` | `dvc repro`, then `dvc push` |
+| Evidently | `pipeline.py` | writes `reports/drift.html` during `dvc repro` |
+| Prefect | `flows.py` | `cd backend && python -m agartha.flows` |
+| Feast | `feature_repo/` | `python feature_repo/run.py`, after `dvc repro` |
+| Kubernetes, Terraform, kind | `deploy/k8s/`, `deploy/terraform/` | below |
+
+Run the DVC, Prefect and Feast commands inside the Poetry environment (`cd backend && poetry env activate` prints how to enter it).
+
+A local Kubernetes cluster with the same five services and the same addresses. Stop Docker Compose first. Needs Docker, [kind](https://kind.sigs.k8s.io), kubectl and [Terraform](https://developer.hashicorp.com/terraform/install).
+
+```
+docker build -t agartha:local .
+cd deploy/terraform
+terraform init
+terraform apply
+kubectl --kubeconfig kubeconfig -n agartha get pods
+terraform destroy
+```
+
+After a code change, rebuild the image and run `terraform apply -replace=terraform_data.app`.
 
 ## Architecture
 

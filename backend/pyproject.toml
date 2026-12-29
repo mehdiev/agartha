@@ -1,0 +1,38 @@
+[tool.poetry]
+name = "agartha"
+version = "0.1.0"
+description = "Financial distress early warning from SEC filings"
+authors = ["Agartha team"]
+package-mode = false
+
+[tool.poetry.dependencies]
+python = ">=3.11,<3.14"
+fastapi = ">=0.115,<1"
+uvicorn = ">=0.34,<1"
+pydantic = ">=2.10,<3"
+numpy = ">=1.26,<3"
+pandas = ">=2.2,<4"
+scikit-learn = ">=1.5,<2"
+scipy = ">=1.13,<2"
+httpx = ">=0.28,<1"
+pypdf = ">=5,<8"
+mlflow = ">=3.1,<4"
+prometheus-client = ">=0.21,<1"
+cloudpickle = ">=3,<4"
+python-dotenv = ">=1,<2"
+pandera = ">=0.20,<1"
+evidently = ">=0.6,<1"
+prefect = ">=3,<4"
+feast = ">=0.40,<1"
+
+[tool.poetry.group.dev.dependencies]
+pytest = ">=8,<10"
+dvc = ">=3,<4"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[build-system]
+requires = ["poetry-core>=2.0"]
+build-backend = "poetry.core.masonry.api"
