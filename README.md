@@ -6,45 +6,101 @@ Financial distress post-mortems and early warning from public filings. It is a r
 - **Early warning.** Each active company gets a distress probability, an explanation, a peer comparison, a stress test and risk-reduction options.
 - **News impact.** Free public feeds are ingested daily, tagged by event type and sector, and turned into a change in each company's modelled distress risk. No price forecasts.
 
-## Run it
+By Youssef Ghalab and Mehdi Bakour. [Project report (PDF, French)](livrables/Agartha-rapport.pdf) · [Mac installation guide (PDF, French)](livrables/Agartha-installation-Mac.pdf) · [Architecture](docs/ARCHITECTURE.md)
 
-The real company data is in the repository, so there is nothing to import and no key or account is needed.
+## What you need
+
+| | With Docker (Mac, Windows, Linux) | Windows, without building in Docker |
+|---|---|---|
+| Install | [Git](https://git-scm.com/downloads) and [Docker Desktop](https://www.docker.com/products/docker-desktop/) | [Git](https://git-scm.com/downloads), [Python](https://www.python.org/downloads/) 3.11 or newer, [Node.js](https://nodejs.org) 22.12 or newer. Docker Desktop is optional: without it only Grafana and Prometheus are off |
+| Free ports | 8000, 5001, 3000, 9090 | the same |
+| Internet | for the first build, and for news | the same |
+
+On a Mac, choose the "Apple Silicon" Docker Desktop for an M1 or newer chip, and "Intel" otherwise. Keep a few GB of disk free for the Docker images.
+
+The real company data is in the repository, so there is nothing to import. No account or key is needed.
+
+## Install and start
+
+**1. Get the project.** In a terminal (PowerShell on Windows):
 
 ```
 git clone https://github.com/mehdiev/agartha.git
 cd agartha
 ```
 
-### Mac, Windows or Linux, with Docker
+Already cloned? Run `git pull` in the folder to get the latest version.
 
-Open Docker Desktop, then run this. The first build takes several minutes. It needs ports 8000, 5001, 3000 and 9090 free.
+**2. Start it, one of two ways.**
+
+With Docker, on any computer. Open Docker Desktop, wait until it says it is running, then:
 
 ```
 docker compose up --build
 ```
 
-### Windows, without building in Docker
-
-Needs [Python](https://www.python.org/downloads/) 3.11 or newer and [Node.js](https://nodejs.org) 22.12 or newer. Docker is optional: without it only Grafana is off. The first run installs everything and can take 10 to 15 minutes. Later starts are fast.
+On Windows, without building in Docker:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\run.ps1
 ```
 
-### Open it
+The first start takes several minutes with Docker, and can take 10 to 15 minutes with `run.ps1`. Later starts are fast. Leave the terminal open.
+
+**3. Open the pages.**
 
 | Page | Address |
 |---|---|
-| App | http://127.0.0.1:8000 |
+| App | http://localhost:8000 |
+| API documentation | http://localhost:8000/docs |
 | MLflow, the model runs | http://localhost:5001 |
 | Grafana, the live dashboard | http://localhost:3000 |
+| Prometheus, the raw measurements | http://localhost:9090 |
 
-The first page takes a few seconds because the model trains then. News and the research papers for Ask download by themselves in the first minutes. To try Cases, add one of the three annual reports in `docs/fichiers-test/` (type the company name: NVIDIA, Big Lots or Fisker) or a PDF from `docs/real-cases/`.
+The first page takes a few seconds because the model trains then. News and the research papers for Ask download by themselves in the first minutes.
 
-Two parts need your own settings. Copy `.env.example` to `.env` to add them:
+**4. Stop it.** Press Ctrl+C in the terminal. After `run.ps1`, `docker compose stop` also stops Grafana and Prometheus. To delete the containers and the data they saved: `docker compose down -v`.
+
+## Use the app
+
+| Tab | What to do |
+|---|---|
+| Firms | Search a company or pick one from the list, sorted by risk. Its page shows the score, the reasons, its peers and a stress test: click "Demand falls 10%" or move the sliders |
+| Cases | Add a company's annual report as a PDF and get its risk (see below) |
+| Failures | Pick a bankrupt company to see which warning signs came first |
+| News | Click "Who is most exposed" under a headline to see the companies it could hurt most |
+| Ask | Type a question. The answer comes from research papers, or from a document you add |
+| Monitor | Check the model's quality, its versions and the state of the services |
+
+To try Cases, click "Add a project" and choose one of these real annual reports from `docs/fichiers-test/`. Type the name exactly: it is used to find the company's official figures.
+
+| File | Name | Sector | Expected risk |
+|---|---|---|---|
+| `NVIDIA-10-K.pdf` | NVIDIA | Technology | 0.04%, low |
+| `Big-Lots-10-K.pdf` | Big Lots | Retail | 10.8%, elevated |
+| `Fisker-10-K.pdf` | Fisker | Manufacturing | 19.0%, high |
+
+`docs/real-cases/` holds 17 more PDFs about well-known bankruptcies.
+
+### Optional settings
+
+Everything above works without this. Copy `.env.example` to `.env`, fill in what you want, and restart. Git ignores `.env`: never commit it.
 
 - `AGARTHA_EDGAR_CONTACT`, your name and email, lets the app read more SEC filings, such as the bankruptcy notices on the Failures pages. The SEC asks for it.
 - `ANTHROPIC_API_KEY` lets Claude write the answers in Ask. Without it, Ask shows the matching passages.
+
+### If something goes wrong
+
+| Problem | Fix |
+|---|---|
+| `Cannot connect to the Docker daemon` or `failed to connect to the docker API` | Docker Desktop is closed. Open it, wait until it is running, then try again |
+| `port is already allocated`, or `Port 8000 is already in use` | Another program, or another copy of Agartha, uses that port. Close it, then try again |
+| Docker Desktop shows "There was a problem with WSL" (Windows) | Restart the computer, then open Docker Desktop. If it comes back, run `wsl --update` |
+| The page does not open | Wait a minute, then reload |
+| Some news feeds are missing | Normal without `AGARTHA_EDGAR_CONTACT`: the SEC feeds need it |
+| Prometheus shows one of its two targets as down | Normal: one is for Docker, the other for `run.ps1`. Only the one you use is up |
+
+## Data
 
 ### Refresh the real data
 
@@ -152,7 +208,7 @@ $env:PYTHONPATH="backend"
 .\.venv\Scripts\python -W ignore -m unittest discover -s backend/tests
 ```
 
-33 tests: ratios, case network and what-if, label leakage, walk-forward, calibration, stress, news parsing and dedupe, EDGAR parsing, library answers, API routes.
+40 tests: ratios, case network and what-if, label leakage, walk-forward, calibration, stress, news parsing and dedupe, EDGAR parsing, library answers, API routes.
 
 ## Limits
 
