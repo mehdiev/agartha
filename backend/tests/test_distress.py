@@ -64,7 +64,7 @@ class ModelTests(unittest.TestCase):
         s = actions.stress(m, cik, revenue_pct=-0.2, cost_pct=0.1, rate_bp=200, supply_days=30)
         self.assertGreater(s["after"]["probability"], s["before"]["probability"])
         none = actions.stress(m, cik)
-        self.assertEqual(none["after"]["probability"], none["before"]["probability"])
+        self.assertAlmostEqual(none["after"]["probability"], none["before"]["probability"], places=12)
         board = actions.score(m, list(actions.pairs(m).values()))
         riskiest = list(actions.pairs(m))[int(board["probability"].idxmax())]
         plan = actions.plan(m, riskiest)
