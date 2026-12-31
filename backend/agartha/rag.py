@@ -113,7 +113,7 @@ def add(title: str, body: str, url: str = "", publisher: str = "") -> dict:
     if len(body.split()) < 60:
         raise ValueError("Not enough readable text (under 60 words). Scanned PDFs need OCR first.")
     ident = hashlib.sha1((url or title).encode()).hexdigest()[:16]
-    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    now = datetime.now(timezone.utc).isoformat()  # Microseconds: a document replaced in the same second must look new.
     store.write("INSERT OR REPLACE INTO docs(id, title, publisher, url, added, words, body) VALUES(?,?,?,?,?,?,?)",
                 [(ident, title.strip()[:200], (publisher or publisher_of(url))[:60], url, now, len(body.split()), body)])
     return {"id": ident, "title": title, "words": len(body.split())}
@@ -145,15 +145,16 @@ def remove(ident: str) -> None:
 
 
 def _passages() -> list[dict]:
-    stamp = store.read("SELECT COUNT(*) n, COALESCE(MAX(added), '') m FROM docs").iloc[0]
-    key = (int(stamp["n"]), stamp["m"])
-    if _cache.get("key") != key:
+    # Every document counts: with only a count and a date, swapping two documents in the same second went unnoticed.
+    key = tuple(store.read("SELECT id, added FROM docs ORDER BY id").itertuples(index=False, name=None))
+    passages = _cache.get("passages")
+    if passages is None or _cache.get("key") != key:
         passages = []
         for row in store.read("SELECT id, title, publisher, url, body FROM docs").itertuples():
             for chunk in text.chunks(row.body, row.title):
                 passages.append({**chunk, "doc_id": row.id, "publisher": row.publisher, "url": row.url})
         _cache.update(key=key, passages=passages)
-    return _cache["passages"]
+    return passages
 
 
 def _generate(question: str, found: list[dict], brief: str = "") -> str | None:

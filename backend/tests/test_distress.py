@@ -8,10 +8,9 @@ from types import SimpleNamespace
 import pandas as pd
 from fastapi.testclient import TestClient
 
-DB = tempfile.NamedTemporaryFile(suffix=".sqlite3", delete=False)
-DB.close()
-os.environ["AGARTHA_DB"] = DB.name
-os.environ["AGARTHA_AUDIT_DB"] = DB.name + ".audit"
+DB = os.path.join(tempfile.mkdtemp(prefix="agartha-tests-"), "test.sqlite3")  # Its own folder: models are saved next to it.
+os.environ["AGARTHA_DB"] = DB
+os.environ["AGARTHA_AUDIT_DB"] = DB + ".audit"
 os.environ["AGARTHA_MLFLOW"] = "0"
 
 from agartha import actions, cases, demo, edgar, news, peers, projects, rag, ratios, registry, risk, store, text  # noqa: E402
@@ -326,6 +325,9 @@ class ApiTests(unittest.TestCase):
         self.assertGreaterEqual(firms[0]["delta"], firms[-1]["delta"])
 
     def test_library_answers_with_citations_and_blocks_private_links(self):
+        old = rag.add("Old paper", "Hotels sell rooms to travellers in summer and winter. " * 10)
+        rag.ask("hotels rooms")
+        rag.remove(old["id"])  # The next paper arrives in the same second, and the answer must still find it.
         body = ("Boards should watch liquidity closely because covenant breaches and falling interest cover come first. " * 8
                 + "Private credit lenders now fund mid-sized companies that banks left behind. " * 8)
         self.client.post("/api/v1/library/add", json={"title": "Test paper", "text": body, "publisher": "TestFirm"})
