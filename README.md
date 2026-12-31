@@ -6,7 +6,7 @@ Financial distress post-mortems and early warning from public filings. It is a r
 - **Early warning.** Each active company gets a distress probability, an explanation, a peer comparison, a stress test and risk-reduction options.
 - **News impact.** Free public feeds are ingested daily, tagged by event type and sector, and turned into a change in each company's modelled distress risk. No price forecasts.
 
-By Youssef Ghalab and Mehdi Bakour. [Project report (PDF, French)](livrables/Agartha-rapport.pdf) · [Mac installation guide (PDF, French)](livrables/Agartha-installation-Mac.pdf) · [Architecture](docs/ARCHITECTURE.md)
+By Youssef Ghalab and Mehdi Bakour. [Project report (PDF, French)](livrables/Agartha-rapport.pdf) · [Presentation (PDF, French)](livrables/Agartha-presentation.pdf) · [Mac installation guide (PDF, French)](livrables/Agartha-installation-Mac.pdf) · [Architecture](docs/ARCHITECTURE.md)
 
 ## What you need
 
